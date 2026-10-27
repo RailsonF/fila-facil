@@ -5,5 +5,6 @@ export const filaRoutes = Router();
 
 filaRoutes.post("/", filaController.criar);
 filaRoutes.get("/", filaController.listar);
+filaRoutes.get("/cpf/:cpf", filaController.buscarPorCpf);
 filaRoutes.get("/:id/status", filaController.posicao);
 filaRoutes.put("/:id/status", filaController.alterarStatusHandler);

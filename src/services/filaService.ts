@@ -16,6 +16,23 @@ export async function criarPaciente(data: CadastroPaciente) {
       where: { criadoEm: { gte: inicioDoDia } },
     });
 
+    const existente = await tx.paciente.findUnique({
+      where: { cpf: data.cpf },
+    });
+
+    if (existente) {
+      return tx.paciente.update({
+        where: { cpf: data.cpf },
+        data: {
+          ...data,
+          senha: pacientesHoje + 1,
+          status: "em_espera",
+          atendidoEm: null,
+          criadoEm: new Date(),
+        },
+      });
+    }
+
     return tx.paciente.create({
       data: { ...data, senha: pacientesHoje + 1 },
     });
@@ -23,6 +40,10 @@ export async function criarPaciente(data: CadastroPaciente) {
 
   emitirFilaAtualizada(paciente);
   return paciente;
+}
+
+export async function buscarPorCpf(cpf: string) {
+  return prisma.paciente.findUnique({ where: { cpf } });
 }
 
 export async function listarFila() {
@@ -57,6 +78,11 @@ export async function alterarStatus(id: number, status: Status) {
 
   if (status === "em_atendimento") {
     await notificarProximoDaFila();
+    publicarNotificacaoWhatsApp({
+      telefone: atualizado.telefone,
+      nome: atualizado.nome,
+      tipo: "chamando",
+    });
   }
 
   emitirStatusAlterado(atualizado);

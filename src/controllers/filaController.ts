@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { Status } from "@prisma/client";
 import {
   alterarStatus,
+  buscarPorCpf as buscarPacientePorCpf,
   calcularPosicao,
   criarPaciente,
   listarFila,
@@ -27,6 +28,20 @@ export async function criar(req: Request, res: Response) {
 export async function listar(_req: Request, res: Response) {
   const fila = await listarFila();
   return res.json(fila);
+}
+
+export async function buscarPorCpf(req: Request, res: Response) {
+  const cpf = String(req.params.cpf ?? "").replace(/\D/g, "");
+  if (cpf.length !== 11) {
+    return res.status(400).json({ error: "cpf inválido" });
+  }
+
+  const paciente = await buscarPacientePorCpf(cpf);
+  if (!paciente) {
+    return res.status(404).json({ error: "paciente não encontrado" });
+  }
+
+  return res.json(paciente);
 }
 
 export async function posicao(req: Request, res: Response) {

@@ -2,13 +2,14 @@ import "dotenv/config";
 import { io } from "socket.io-client";
 import qrcode from "qrcode-terminal";
 import { connectRabbitMQ, FILA_NOTIFICACOES_WHATSAPP } from "../config/rabbitmq";
-import { iniciarWhatsApp } from "../whatsapp/client";
+import { estadoWhatsApp, iniciarWhatsApp } from "../whatsapp/client";
 import { enviarMensagem } from "../whatsapp/sender";
 
 interface NotificacaoWhatsApp {
   telefone: string;
   nome: string;
-  pessoasNaFrente: number;
+  pessoasNaFrente?: number;
+  tipo?: "aviso" | "chamando";
 }
 
 const apiUrl = process.env.API_URL ?? "http://localhost:3000";
@@ -27,16 +28,23 @@ async function main() {
   const channel = await connectRabbitMQ();
 
   socket = io(apiUrl);
-  socket.on("connect", () =>
-    console.log(`Worker conectado à API (${apiUrl}) via Socket.io`)
-  );
+  socket.on("connect", () => {
+    console.log(`Worker conectado à API (${apiUrl}) via Socket.io`);
+    const estado = estadoWhatsApp();
+    if (estado.conectado) {
+      relay("whatsapp_conectado");
+    } else if (estado.qr) {
+      relay("qr_code_whatsapp", estado.qr);
+    }
+  });
 
   await iniciarWhatsApp({
     onQr: (qr) => {
       qrcode.generate(qr, { small: true });
       relay("qr_code_whatsapp", qr);
     },
-    onConectado: () => {
+    onConectado: (numero) => {
+      console.log(`Sessão do WhatsApp ativa para ${numero}`);
       relay("whatsapp_conectado");
     },
   });
@@ -46,9 +54,12 @@ async function main() {
 
     try {
       const payload: NotificacaoWhatsApp = JSON.parse(msg.content.toString());
-      const texto = `Olá ${payload.nome}, faltam ${payload.pessoasNaFrente} pessoas para a sua vez!`;
+      const texto =
+        payload.tipo === "chamando"
+          ? `Olá ${payload.nome}, é a sua vez! Dirija-se ao atendimento.`
+          : `Olá ${payload.nome}, faltam ${payload.pessoasNaFrente} pessoas para a sua vez!`;
       await enviarMensagem(payload.telefone, texto);
-      console.log(`WhatsApp enviado para ${payload.telefone}`);
+      console.log(`Notificação processada para ${payload.telefone}`);
       channel.ack(msg);
     } catch (error) {
       console.error("Falha ao processar mensagem", error);

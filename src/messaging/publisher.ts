@@ -3,7 +3,8 @@ import { FILA_NOTIFICACOES_WHATSAPP, getChannel } from "../config/rabbitmq";
 export interface NotificacaoWhatsApp {
   telefone: string;
   nome: string;
-  pessoasNaFrente: number;
+  pessoasNaFrente?: number;
+  tipo?: "aviso" | "chamando";
 }
 
 export function publicarNotificacaoWhatsApp(payload: NotificacaoWhatsApp) {

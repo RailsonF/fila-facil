@@ -32,6 +32,7 @@ services:
   api:
     build: .
     container_name: fila-facil-api
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -51,9 +52,12 @@ services:
   worker:
     build: .
     container_name: fila-facil-worker
+    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
+      api:
+        condition: service_started
     environment:
       DATABASE_URL: postgresql://fila:fila@db:5432/fila_facil?schema=public
       RABBITMQ_URL: amqp://fila:fila@rabbitmq:5672
